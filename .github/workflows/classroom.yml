@@ -89,6 +89,9 @@ jobs:
         id: autograder
 
       - name: Github auto grader mark
+        if: env.GOOGLE_API_KEY != ''
+        env:
+          GOOGLE_API_KEY: ${{ secrets.GOOGLE_API_KEY }}
         uses: Romanow/google-sheet-autograder-marker@v1.0
         with:
           google_token: ${{secrets.GOOGLE_API_KEY}}
