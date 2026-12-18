@@ -1,0 +1,15 @@
+image:
+  repository: sweetlemon365/rsoi-sweetlemon
+  tag: payment-v1
+
+containerPort: 8060
+
+service:
+  port: 8060
+
+env:
+  HTTP_ADDR: ":8060"
+
+envFrom:
+  - secretRef:
+      name: payment-database

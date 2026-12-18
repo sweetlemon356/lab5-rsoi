@@ -6,7 +6,7 @@
 
 ### Формулировка
 
-На базе [Лабораторной работы #4](https://github.com/bmstu-rsoi/lab2-template) реализовать OAuth2 token-based
+На базе [Лабораторной работы #4](https://github.com/sweetlemon356/lab4-rsoi) реализовать OAuth2 token-based
 авторизацию.
 
 * Для авторизации использовать OpenID Connect, в роли Identity Provider использовать стороннее решение.
@@ -52,3 +52,33 @@
 ### Варианты заданий
 
 Распределение вариантов заданий аналогично [ЛР #2](https://github.com/bmstu-rsoi/lab2-template).
+
+## Запуск перенесённого проекта v2
+
+В проекте четыре сервиса бронирования гостиниц и PostgreSQL. Чтобы собрать их
+и запустить локально, выполните `make up`. Gateway доступен на
+`http://localhost:8080`. Команда `make health` проверяет готовность сервисов.
+
+Команда `make check` запускает проверки Go и собирает все четыре сервиса.
+`make helm-check` проверяет чарты из `charts/` с параметрами из
+`deploy/values/`. Для запуска нужны Helm, Python 3 и PyYAML.
+
+Исходные API-сценарии ЛР4 находятся в `tests/postman/`. Для прогона
+с временным PostgreSQL выполните `make tools`, затем `make test-system`.
+Коллекция для задания ЛР5 находится в `v2/postman/` и проверяет OAuth2.
+
+Перенесённое приложение использует `X-User-Name`. Для прохождения
+проверок ЛР5 требуется реализовать OAuth2 и настроить Identity Provider.
+
+### Развёртывание в Kubernetes
+
+Чарты рассчитаны на Traefik и отдельные базы сервисов в одном PostgreSQL.
+Чарт PostgreSQL по умолчанию использует класс хранения `yc-network-ssd`.
+В целевом namespace создайте секреты БД с помощью
+`./scripts/create-db-secrets.py <namespace>`, добавьте секрет Docker Registry
+`dockerhub-pull` и установите чарт `charts/postgres`.
+
+Укажите репозиторий образов в `image.repository` в файлах `deploy/values/`.
+После публикации образов с тегами `<сервис>-<суффикс>` запустите
+`NAMESPACE=<namespace> IMAGE_TAG=<суффикс> ./scripts/deploy.sh`.
+`deploy/ci-rbac.yaml` содержит права для CI в namespace `test`.

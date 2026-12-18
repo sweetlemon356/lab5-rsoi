@@ -1,0 +1,890 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Reservation Service",
+    "version": "1.0.0",
+    "description": "Внутреннее HTTP API Hotels Booking System. UUID для операций записи назначает вызывающий Gateway."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Hotels"
+    },
+    {
+      "name": "Reservations"
+    },
+    {
+      "name": "Management"
+    }
+  ],
+  "paths": {
+    "/manage/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Проверить готовность сервиса",
+        "tags": [
+          "Management"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных недоступна",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Возвращает 200, если сервис может подключиться к своей базе данных; иначе 503."
+      }
+    },
+    "/internal/v1/hotels": {
+      "get": {
+        "operationId": "listHotels",
+        "summary": "Получить список отелей",
+        "tags": [
+          "Hotels"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HotelPage"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Запрос отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Превышено время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "example": 1,
+              "minimum": 0,
+              "default": 1
+            }
+          },
+          {
+            "name": "size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "example": 10,
+              "minimum": 1,
+              "maximum": 100,
+              "default": 10
+            }
+          }
+        ]
+      }
+    },
+    "/internal/v1/reservations/quote": {
+      "post": {
+        "operationId": "quoteReservation",
+        "summary": "Рассчитать стоимость бронирования",
+        "tags": [
+          "Reservations"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Quote"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Запрос отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Превышено время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/QuoteRequest"
+              }
+            }
+          }
+        }
+      }
+    },
+    "/internal/v1/reservations": {
+      "get": {
+        "operationId": "listReservations",
+        "summary": "Получить бронирования пользователя",
+        "tags": [
+          "Reservations"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/Reservation"
+                  }
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Запрос отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Превышено время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "X-User-Name",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "example": "Test Max"
+            }
+          }
+        ]
+      }
+    },
+    "/internal/v1/reservations/{uid}": {
+      "get": {
+        "operationId": "getReservation",
+        "summary": "Получить бронирование пользователя",
+        "tags": [
+          "Reservations"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Reservation"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Запрос отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Превышено время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a"
+            }
+          },
+          {
+            "name": "X-User-Name",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "example": "Test Max"
+            }
+          }
+        ]
+      },
+      "put": {
+        "operationId": "createReservation",
+        "summary": "Сохранить бронирование",
+        "tags": [
+          "Reservations"
+        ],
+        "responses": {
+          "201": {
+            "description": "Операция выполнена"
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт операции или ресурс уже отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Запрос отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Превышено время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateReservation"
+              }
+            }
+          }
+        },
+        "description": "UUID назначает Gateway. Повтор с тем же UUID и теми же данными безопасен; отмененную бронь восстановить нельзя."
+      }
+    },
+    "/internal/v1/reservations/{uid}/cancellation": {
+      "put": {
+        "operationId": "cancelReservation",
+        "summary": "Отменить бронирование",
+        "tags": [
+          "Reservations"
+        ],
+        "responses": {
+          "204": {
+            "description": "Операция выполнена"
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "404": {
+            "description": "Ресурс не найден",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Запрос отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Превышено время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelReservation"
+              }
+            }
+          }
+        },
+        "description": "Повторная отмена безопасна. Если бронь еще не создана, сохраняется отметка, блокирующая ее запоздавшее создание. Платеж и лояльность изменяет Gateway отдельными запросами."
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "internal server error"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP"
+            ],
+            "example": "UP"
+          }
+        }
+      },
+      "Hotel": {
+        "type": "object",
+        "required": [
+          "hotelUid",
+          "name",
+          "country",
+          "city",
+          "address",
+          "stars",
+          "price"
+        ],
+        "properties": {
+          "hotelUid": {
+            "type": "string",
+            "format": "uuid",
+            "example": "049161bb-badd-4fa8-9d90-87c9a82b0668"
+          },
+          "name": {
+            "type": "string",
+            "example": "Ararat Park Hyatt Moscow"
+          },
+          "country": {
+            "type": "string",
+            "example": "Россия"
+          },
+          "city": {
+            "type": "string",
+            "example": "Москва"
+          },
+          "address": {
+            "type": "string",
+            "example": "Неглинная ул., 4"
+          },
+          "stars": {
+            "type": "integer",
+            "example": 5,
+            "minimum": 0,
+            "maximum": 5
+          },
+          "price": {
+            "type": "integer",
+            "example": 10000,
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "HotelInfo": {
+        "type": "object",
+        "required": [
+          "hotelUid",
+          "name",
+          "fullAddress",
+          "stars"
+        ],
+        "properties": {
+          "hotelUid": {
+            "type": "string",
+            "format": "uuid",
+            "example": "049161bb-badd-4fa8-9d90-87c9a82b0668"
+          },
+          "name": {
+            "type": "string",
+            "example": "Ararat Park Hyatt Moscow"
+          },
+          "fullAddress": {
+            "type": "string",
+            "example": "Россия, Москва, Неглинная ул., 4"
+          },
+          "stars": {
+            "type": "integer",
+            "example": 5,
+            "minimum": 0,
+            "maximum": 5
+          }
+        }
+      },
+      "HotelPage": {
+        "type": "object",
+        "required": [
+          "page",
+          "pageSize",
+          "totalElements",
+          "items"
+        ],
+        "properties": {
+          "page": {
+            "type": "integer",
+            "example": 1,
+            "minimum": 0
+          },
+          "pageSize": {
+            "type": "integer",
+            "example": 10,
+            "minimum": 1,
+            "maximum": 100
+          },
+          "totalElements": {
+            "type": "integer",
+            "example": 1,
+            "minimum": 0
+          },
+          "items": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Hotel"
+            }
+          }
+        }
+      },
+      "QuoteRequest": {
+        "type": "object",
+        "required": [
+          "hotelUid",
+          "startDate",
+          "endDate",
+          "discount"
+        ],
+        "properties": {
+          "hotelUid": {
+            "type": "string",
+            "format": "uuid",
+            "example": "049161bb-badd-4fa8-9d90-87c9a82b0668"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-10"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Дата выезда должна быть позже даты заезда.",
+            "example": "2026-12-13"
+          },
+          "discount": {
+            "type": "integer",
+            "example": 10,
+            "minimum": 0,
+            "maximum": 100
+          }
+        }
+      },
+      "Quote": {
+        "type": "object",
+        "required": [
+          "hotelUid",
+          "startDate",
+          "endDate",
+          "price"
+        ],
+        "properties": {
+          "hotelUid": {
+            "type": "string",
+            "format": "uuid",
+            "example": "049161bb-badd-4fa8-9d90-87c9a82b0668"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-10"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Дата выезда должна быть позже даты заезда.",
+            "example": "2026-12-13"
+          },
+          "price": {
+            "type": "integer",
+            "example": 27000,
+            "format": "int64",
+            "minimum": 0
+          }
+        }
+      },
+      "Reservation": {
+        "type": "object",
+        "required": [
+          "reservationUid",
+          "username",
+          "paymentUid",
+          "hotel",
+          "startDate",
+          "endDate",
+          "status"
+        ],
+        "properties": {
+          "reservationUid": {
+            "type": "string",
+            "format": "uuid",
+            "example": "9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a"
+          },
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Test Max"
+          },
+          "paymentUid": {
+            "type": "string",
+            "format": "uuid",
+            "example": "5c9ced89-f43a-4ac4-a516-e6660e5bddcb"
+          },
+          "hotel": {
+            "$ref": "#/components/schemas/HotelInfo"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-10"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Дата выезда должна быть позже даты заезда.",
+            "example": "2026-12-13"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PAID",
+              "CANCELED"
+            ],
+            "example": "PAID"
+          }
+        }
+      },
+      "CreateReservation": {
+        "type": "object",
+        "required": [
+          "username",
+          "paymentUid",
+          "hotelUid",
+          "startDate",
+          "endDate"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Test Max"
+          },
+          "paymentUid": {
+            "type": "string",
+            "format": "uuid",
+            "example": "5c9ced89-f43a-4ac4-a516-e6660e5bddcb"
+          },
+          "hotelUid": {
+            "type": "string",
+            "format": "uuid",
+            "example": "049161bb-badd-4fa8-9d90-87c9a82b0668"
+          },
+          "startDate": {
+            "type": "string",
+            "format": "date",
+            "example": "2026-12-10"
+          },
+          "endDate": {
+            "type": "string",
+            "format": "date",
+            "description": "Дата выезда должна быть позже даты заезда.",
+            "example": "2026-12-13"
+          }
+        }
+      },
+      "CancelReservation": {
+        "type": "object",
+        "required": [
+          "username"
+        ],
+        "properties": {
+          "username": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 80,
+            "example": "Test Max"
+          }
+        }
+      }
+    }
+  }
+}

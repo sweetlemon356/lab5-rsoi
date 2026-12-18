@@ -1,0 +1,42 @@
+replicaCount: 1
+
+image:
+  repository: ""
+  tag: ""
+  pullPolicy: Always
+imagePullSecrets:
+  - name: dockerhub-pull
+
+containerPort: 8080
+
+service:
+  port: 8080
+  # Defaults to containerPort.
+  targetPort: null
+
+ingress:
+  enabled: false
+  className: traefik
+  host: ""
+  path: /
+  pathType: Prefix
+
+env: {}
+envFrom: []
+
+resources:
+  requests:
+    cpu: 100m
+    memory: 64Mi
+  limits:
+    cpu: 500m
+    memory: 256Mi
+
+readinessProbe:
+  exec:
+    command: ["/service", "-healthcheck"]
+  periodSeconds: 5
+  timeoutSeconds: 2
+
+startupProbe: {}
+livenessProbe: {}

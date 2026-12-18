@@ -1,0 +1,368 @@
+{
+  "openapi": "3.0.3",
+  "info": {
+    "title": "Loyalty Service",
+    "version": "1.0.0",
+    "description": "Внутреннее HTTP API Hotels Booking System. UUID для операций записи назначает вызывающий Gateway."
+  },
+  "servers": [
+    {
+      "url": "/"
+    }
+  ],
+  "tags": [
+    {
+      "name": "Loyalty"
+    },
+    {
+      "name": "Management"
+    }
+  ],
+  "paths": {
+    "/manage/health": {
+      "get": {
+        "operationId": "health",
+        "summary": "Проверить готовность сервиса",
+        "tags": [
+          "Management"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Health"
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "База данных недоступна",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "description": "Возвращает 200, если сервис может подключиться к своей базе данных; иначе 503."
+      }
+    },
+    "/internal/v1/loyalty/{username}": {
+      "get": {
+        "operationId": "getLoyalty",
+        "summary": "Получить статус и скидку пользователя",
+        "tags": [
+          "Loyalty"
+        ],
+        "responses": {
+          "200": {
+            "description": "Успешный ответ",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Account"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Запрос отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Превышено время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "example": "Test Max"
+            }
+          }
+        ],
+        "description": "Для нового пользователя создается аккаунт BRONZE со скидкой 5%. От 10 броней — SILVER (7%), от 20 — GOLD (10%)."
+      }
+    },
+    "/internal/v1/loyalty/{username}/reservations/{uid}": {
+      "put": {
+        "operationId": "addReservation",
+        "summary": "Учесть бронирование в программе лояльности",
+        "tags": [
+          "Loyalty"
+        ],
+        "responses": {
+          "204": {
+            "description": "Операция выполнена"
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт операции или ресурс уже отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Запрос отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Превышено время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "example": "Test Max"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a"
+            }
+          }
+        ],
+        "description": "Увеличивает счетчик один раз для данного UUID и пересчитывает уровень. Повтор безопасен; ранее отмененный UUID не учитывается повторно."
+      },
+      "delete": {
+        "operationId": "removeReservation",
+        "summary": "Отменить учет бронирования",
+        "tags": [
+          "Loyalty"
+        ],
+        "responses": {
+          "204": {
+            "description": "Операция выполнена"
+          },
+          "400": {
+            "description": "Некорректный запрос",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "409": {
+            "description": "Конфликт операции или ресурс уже отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "500": {
+            "description": "Внутренняя ошибка",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "408": {
+            "description": "Запрос отменен",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          },
+          "504": {
+            "description": "Превышено время ожидания",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Error"
+                }
+              }
+            }
+          }
+        },
+        "parameters": [
+          {
+            "name": "username",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80,
+              "example": "Test Max"
+            }
+          },
+          {
+            "name": "uid",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "uuid",
+              "example": "9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a"
+            }
+          }
+        ],
+        "description": "Убирает вклад брони в счетчик и пересчитывает уровень. Повтор безопасен. Запоздавшее добавление той же брони блокируется."
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Error": {
+        "type": "object",
+        "required": [
+          "message"
+        ],
+        "properties": {
+          "message": {
+            "type": "string",
+            "example": "internal server error"
+          }
+        }
+      },
+      "Health": {
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "UP"
+            ],
+            "example": "UP"
+          }
+        }
+      },
+      "Account": {
+        "type": "object",
+        "required": [
+          "status",
+          "discount",
+          "reservationCount"
+        ],
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "BRONZE",
+              "SILVER",
+              "GOLD"
+            ],
+            "example": "GOLD"
+          },
+          "discount": {
+            "type": "integer",
+            "example": 10,
+            "enum": [
+              5,
+              7,
+              10
+            ]
+          },
+          "reservationCount": {
+            "type": "integer",
+            "example": 25,
+            "minimum": 0
+          }
+        }
+      }
+    }
+  }
+}

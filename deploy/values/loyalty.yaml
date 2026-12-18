@@ -1,0 +1,15 @@
+image:
+  repository: sweetlemon365/rsoi-sweetlemon
+  tag: loyalty-v1
+
+containerPort: 8050
+
+service:
+  port: 8050
+
+env:
+  HTTP_ADDR: ":8050"
+
+envFrom:
+  - secretRef:
+      name: loyalty-database
