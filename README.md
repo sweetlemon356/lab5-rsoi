@@ -53,32 +53,73 @@
 
 Распределение вариантов заданий аналогично [ЛР #2](https://github.com/bmstu-rsoi/lab2-template).
 
-## Запуск перенесённого проекта v2
+## Настройка Auth0 для варианта v2
 
-В проекте четыре сервиса бронирования гостиниц и PostgreSQL. Чтобы собрать их
-и запустить локально, выполните `make up`. Gateway доступен на
-`http://localhost:8080`. Команда `make health` проверяет готовность сервисов.
+1. В **Applications → APIs** создайте API с подписью **RS256**. Скопируйте
+   его **Identifier** в `OIDC_AUDIENCE`. Например,
+   `https://rsoi-lab5.example/api`. Этот идентификатор используется в токене.
+2. В **Applications → Applications** создайте **Regular Web Application**
+   для Postman. Включите грант **Password**, выберите **Client Secret Post**
+   для аутентификации на token endpoint и скопируйте **Domain**, **Client ID**
+   и **Client Secret**. Включите для приложения базу пользователей,
+   например `Username-Password-Authentication`. В **Tenant Settings →
+   General → Default Directory** укажите её имя. В **User Management →
+   Users** заведите тестового пользователя в этой базе. Если Dashboard требует
+   **Allowed Callback URLs**, укажите `http://localhost:8080/api/v1/callback`.
+   Запрос коллекции использует прямой обмен в `/oauth/token`.
+3. Откройте `https://<domain>/.well-known/openid-configuration`. Скопируйте
+   `issuer` в `OIDC_ISSUER` в точности, включая завершающий слеш. При
+   необходимости задайте `OIDC_JWKS_URL` значением `jwks_uri`. Стандартный
+   путь Auth0 к ключам — `/.well-known/jwks.json`.
 
-Команда `make check` запускает проверки Go и собирает все четыре сервиса.
-`make helm-check` проверяет чарты из `charts/` с параметрами из
-`deploy/values/`. Для запуска нужны Helm, Python 3 и PyYAML.
+Пользователь приложения определяется по `sub` проверенного access token.
+При первом обращении сервис лояльности создаёт счёт для этого идентификатора.
 
-Исходные API-сценарии ЛР4 находятся в `tests/postman/`. Для прогона
-с временным PostgreSQL выполните `make tools`, затем `make test-system`.
-Коллекция для задания ЛР5 находится в `v2/postman/` и проверяет OAuth2.
+### Локальный запуск
 
-Перенесённое приложение использует `X-User-Name`. Для прохождения
-проверок ЛР5 требуется реализовать OAuth2 и настроить Identity Provider.
+Передайте переменные `OIDC_ISSUER` и `OIDC_AUDIENCE` в окружении или в локальном файле `.env`,
+который исключён из Git. Запустите `make up`, а затем `make health`.
+Gateway доступен на `http://localhost:8080`.
+
+Для ручного прогона импортируйте файлы из `v2/postman/` и задайте переменные окружения.
+
+| Поле Postman | Значение |
+| --- | --- |
+| `identityProviderUrl` | `https://<domain>` без завершающего слеша |
+| `audience` | API Identifier |
+| `clientId`, `clientSecret` | Пара приложения **Regular Web Application** |
+| `username`, `password` | Данные тестового пользователя |
+| `serviceUrl` | `http://localhost:8080` или HTTPS-адрес развёрнутого Gateway |
+
+Запустите первый запрос коллекции. Auth0 должен вернуть HTTP 200 и
+`access_token`. Коллекция сохраняет его для следующих запросов.
+Локальный прогон `make test-system` использует временный PostgreSQL и
+тестовый OIDC-провайдер. Для прогона нужны PostgreSQL tools, `make tools`
+и свободные loopback-порты сервисов. `make check` запускает проверки Go и сборку,
+а `make helm-check compose-check` проверяет конфигурацию развёртывания.
 
 ### Развёртывание в Kubernetes
 
+В целевом namespace создайте ConfigMap `lab5-oidc` с
+`OIDC_ISSUER`, `OIDC_AUDIENCE` и, при необходимости, `OIDC_JWKS_URL`.
+Для варианта с фоновыми повторами дополнительно задайте `OIDC_WORKER_CLIENT_ID`
+в ConfigMap и `OIDC_WORKER_CLIENT_SECRET` в Secret `gateway-oidc-worker`.
+Токен M2M-клиента допускается только к внутренним операциям отмены.
+
 Чарты рассчитаны на Traefik и отдельные базы сервисов в одном PostgreSQL.
 Чарт PostgreSQL по умолчанию использует класс хранения `yc-network-ssd`.
-В целевом namespace создайте секреты БД с помощью
-`./scripts/create-db-secrets.py <namespace>`, добавьте секрет Docker Registry
-`dockerhub-pull` и установите чарт `charts/postgres`.
+Создайте секреты БД с помощью `./scripts/create-db-secrets.py <namespace>`,
+добавьте секрет Docker Registry `dockerhub-pull` и установите чарт `charts/postgres`.
 
 Укажите репозиторий образов в `image.repository` в файлах `deploy/values/`.
 После публикации образов с тегами `<сервис>-<суффикс>` запустите
 `NAMESPACE=<namespace> IMAGE_TAG=<суффикс> ./scripts/deploy.sh`.
-`deploy/ci-rbac.yaml` содержит права для CI в namespace `test`.
+Подам нужен исходящий HTTPS к Auth0 для загрузки ключей.
+
+Для GitHub Classroom заполните **Actions variables**
+`AUTH0_DOMAIN` (имя хоста без схемы),
+`OIDC_AUDIENCE` и `AUTH0_CLIENT_ID` (Regular Web Application).
+В **Actions secrets** добавьте `AUTH0_CLIENT_SECRET`, `AUTH0_TEST_USERNAME`
+и `AUTH0_TEST_PASSWORD`. Runner поднимает тестовый стенд через Docker Compose
+и запускает Newman через loopback. Чтобы проверить развернутый Gateway с публичным
+TLS, задайте его HTTPS-адрес в Actions variable `LAB5_SERVICE_URL`.

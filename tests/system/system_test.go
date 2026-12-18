@@ -15,22 +15,27 @@ import (
 const hotelUID = "049161bb-badd-4fa8-9d90-87c9a82b0668"
 
 type system struct {
-	t      *testing.T
-	base   string
-	user   string
-	client *http.Client
+	t          *testing.T
+	base       string
+	token      string
+	otherToken string
+	client     *http.Client
 }
 
-func open(t *testing.T) *system {
+func open(t *testing.T, tokenEnv string) *system {
 	t.Helper()
 	base := os.Getenv("SYSTEM_TEST_URL")
 	if base == "" {
 		t.Skip("set SYSTEM_TEST_URL for a running disposable stack")
 	}
-	return &system{t: t, base: base, user: "system-" + uuid.NewString(), client: &http.Client{Timeout: 10 * time.Second}}
+	token, otherToken := os.Getenv(tokenEnv), os.Getenv("SYSTEM_TEST_OTHER_TOKEN")
+	if token == "" || otherToken == "" {
+		t.Fatal("set " + tokenEnv + " and SYSTEM_TEST_OTHER_TOKEN for the OAuth2 integration tests")
+	}
+	return &system{t: t, base: base, token: token, otherToken: otherToken, client: &http.Client{Timeout: 10 * time.Second}}
 }
 
-func (s *system) request(method, path, user string, body any, status int, target any) {
+func (s *system) request(method, path, token string, body any, status int, target any) {
 	s.t.Helper()
 	var data []byte
 	if body != nil {
@@ -44,8 +49,8 @@ func (s *system) request(method, path, user string, body any, status int, target
 	if err != nil {
 		s.t.Fatal(err)
 	}
-	if user != "" {
-		req.Header.Set("X-User-Name", user)
+	if token != "" {
+		req.Header.Set("Authorization", "Bearer "+token)
 	}
 	if body != nil {
 		req.Header.Set("Content-Type", "application/json")
@@ -86,24 +91,24 @@ func (s *system) loyalty(count int, status string, discount int) {
 		Status   string `json:"status"`
 		Discount int    `json:"discount"`
 	}
-	s.request("GET", "/api/v1/loyalty", s.user, nil, 200, &got)
+	s.request("GET", "/api/v1/loyalty", s.token, nil, 200, &got)
 	if got.Count != count || got.Status != status || got.Discount != discount {
 		s.t.Fatalf("loyalty=%+v, want count=%d status=%s discount=%d", got, count, status, discount)
 	}
 }
 
 func TestBookingOwnershipTierChangesAndRepeatedCancellation(t *testing.T) {
-	s := open(t)
+	s := open(t, "SYSTEM_TEST_TOKEN")
 	s.loyalty(0, "BRONZE", 5)
 	var bookings []booking
 	t.Cleanup(func() {
 		for _, b := range bookings {
-			s.request("DELETE", "/api/v1/reservations/"+b.UID, s.user, nil, 204, nil)
+			s.request("DELETE", "/api/v1/reservations/"+b.UID, s.token, nil, 204, nil)
 		}
 	})
 	for i := range 11 {
 		var got booking
-		s.request("POST", "/api/v1/reservations", s.user, map[string]string{
+		s.request("POST", "/api/v1/reservations", s.token, map[string]string{
 			"hotelUid": hotelUID, "startDate": "2021-10-08", "endDate": "2021-10-09",
 		}, 200, &got)
 		bookings = append(bookings, got)
@@ -120,19 +125,19 @@ func TestBookingOwnershipTierChangesAndRepeatedCancellation(t *testing.T) {
 	}
 	s.loyalty(11, "SILVER", 7)
 	path := "/api/v1/reservations/" + bookings[0].UID
-	s.request("GET", path, "other-"+s.user, nil, 404, nil)
-	s.request("DELETE", path, "other-"+s.user, nil, 404, nil)
+	s.request("GET", path, s.otherToken, nil, 404, nil)
+	s.request("DELETE", path, s.otherToken, nil, 404, nil)
 	var own booking
-	s.request("GET", path, s.user, nil, 200, &own)
+	s.request("GET", path, s.token, nil, 200, &own)
 	if own.Status != "PAID" || own.Payment.Status != "PAID" {
 		t.Fatalf("foreign cancellation changed booking: %+v", own)
 	}
 	for _, index := range []int{10, 9, 9} {
-		s.request("DELETE", "/api/v1/reservations/"+bookings[index].UID, s.user, nil, 204, nil)
+		s.request("DELETE", "/api/v1/reservations/"+bookings[index].UID, s.token, nil, 204, nil)
 	}
 	s.loyalty(9, "BRONZE", 5)
 	var canceled booking
-	s.request("GET", "/api/v1/reservations/"+bookings[9].UID, s.user, nil, 200, &canceled)
+	s.request("GET", "/api/v1/reservations/"+bookings[9].UID, s.token, nil, 200, &canceled)
 	if canceled.Status != "CANCELED" || canceled.Payment.Status != "CANCELED" {
 		t.Fatalf("cancellation=%+v", canceled)
 	}
@@ -142,26 +147,26 @@ func TestBookingOwnershipTierChangesAndRepeatedCancellation(t *testing.T) {
 			Count int `json:"reservationCount"`
 		} `json:"loyalty"`
 	}
-	s.request("GET", "/api/v1/me", s.user, nil, 200, &me)
+	s.request("GET", "/api/v1/me", s.token, nil, 200, &me)
 	if len(me.Reservations) != 11 || me.Loyalty.Count != 9 {
 		t.Fatalf("me=%+v", me)
 	}
 }
 
 func TestInvalidBookingDoesNotChangeLoyalty(t *testing.T) {
-	s := open(t)
+	s := open(t, "SYSTEM_TEST_EMPTY_ACCOUNT_TOKEN")
 	for _, body := range []map[string]string{
 		{"hotelUid": hotelUID, "startDate": "2021-10-08", "endDate": "2021-10-08"},
 		{"hotelUid": "invalid", "startDate": "2021-10-08", "endDate": "2021-10-09"},
 	} {
-		s.request("POST", "/api/v1/reservations", s.user, body, 400, nil)
+		s.request("POST", "/api/v1/reservations", s.token, body, 400, nil)
 	}
-	s.request("POST", "/api/v1/reservations", s.user, map[string]string{
+	s.request("POST", "/api/v1/reservations", s.token, map[string]string{
 		"hotelUid": uuid.NewString(), "startDate": "2021-10-08", "endDate": "2021-10-09",
 	}, 404, nil)
 	s.loyalty(0, "BRONZE", 5)
 	var rows []booking
-	s.request("GET", "/api/v1/reservations", s.user, nil, 200, &rows)
+	s.request("GET", "/api/v1/reservations", s.token, nil, 200, &rows)
 	if rows == nil || len(rows) != 0 {
 		t.Fatalf("reservations=%+v", rows)
 	}

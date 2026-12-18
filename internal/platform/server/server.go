@@ -14,6 +14,7 @@ import (
 	"time"
 
 	"github.com/jackc/pgx/v5/pgxpool"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
 )
 
 type BuildHandler func(*pgxpool.Pool, *slog.Logger, Config) http.Handler
@@ -41,6 +42,10 @@ func Main(defaultAddress string, tables []string, build BuildHandler) int {
 }
 
 func run(ctx context.Context, cfg Config, tables []string, build BuildHandler, logger *slog.Logger) error {
+	validator, err := auth.NewValidator(auth.LoadConfig())
+	if err != nil {
+		return err
+	}
 	startup, cancel := context.WithTimeout(ctx, 10*time.Second)
 	defer cancel()
 	poolConfig, err := pgxpool.ParseConfig(cfg.DatabaseURL)
@@ -67,7 +72,7 @@ func run(ctx context.Context, cfg Config, tables []string, build BuildHandler, l
 	}
 	httpServer := &http.Server{
 		Addr:              cfg.Address,
-		Handler:           build(pool, logger, cfg),
+		Handler:           validator.Protect(build(pool, logger, cfg), true),
 		ReadHeaderTimeout: 5 * time.Second,
 		ReadTimeout:       cfg.RequestTimeout,
 		WriteTimeout:      cfg.RequestTimeout + time.Second,

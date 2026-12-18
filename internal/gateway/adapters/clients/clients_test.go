@@ -14,6 +14,7 @@ import (
 
 	"github.com/sweetlemon356/lab5-rsoi/internal/gateway/adapters/clients"
 	app "github.com/sweetlemon356/lab5-rsoi/internal/gateway/application"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
 )
 
 const (
@@ -31,8 +32,8 @@ func TestReservationReaderUsesScopedRequestsAndParsesDates(t *testing.T) {
 				if !list {
 					wantPath += "/" + reservationID
 				}
-				if r.Method != "GET" || r.URL.Path != wantPath || r.Header.Get("X-User-Name") != "Test Max" {
-					t.Errorf("request=%s %s, user=%q", r.Method, r.URL, r.Header.Get("X-User-Name"))
+				if r.Method != "GET" || r.URL.Path != wantPath || r.Header.Get("Authorization") != "Bearer test-user-token" || r.Header.Get("X-User-Name") != "" {
+					t.Errorf("request=%s %s, authorization=%q", r.Method, r.URL, r.Header.Get("Authorization"))
 				}
 				w.Header().Set("Content-Type", "application/json")
 				if list {
@@ -47,7 +48,7 @@ func TestReservationReaderUsesScopedRequestsAndParsesDates(t *testing.T) {
 			var err error
 			if list {
 				var rows []app.ReservationData
-				rows, err = client.ListByUser(context.Background(), "Test Max")
+				rows, err = client.ListByUser(auth.WithBearer(context.Background(), "test-user-token"), "Test Max")
 				if err == nil {
 					if len(rows) != 1 {
 						t.Fatalf("rows=%v", rows)
@@ -55,7 +56,7 @@ func TestReservationReaderUsesScopedRequestsAndParsesDates(t *testing.T) {
 					got = rows[0]
 				}
 			} else {
-				got, err = client.GetByUser(context.Background(), "Test Max", reservationID)
+				got, err = client.GetByUser(auth.WithBearer(context.Background(), "test-user-token"), "Test Max", reservationID)
 			}
 			if err != nil || got.Username != "Test Max" || got.PaymentUID != paymentID || got.Hotel.HotelUID != hotelID || got.StartDate.Format(time.DateOnly) != "2021-10-08" || got.EndDate.Format(time.DateOnly) != "2021-10-11" {
 				t.Fatalf("result=%+v, err=%v", got, err)
@@ -94,7 +95,7 @@ func TestWriteClientsUseStableIDsAndDocumentedWireBodies(t *testing.T) {
 			}
 			return e
 		}},
-		{"reservation", "PUT", "/internal/v1/reservations/" + reservationID, "", 201, map[string]any{"username": "Test Max", "paymentUid": paymentID, "hotelUid": hotelID, "startDate": "2021-10-08", "endDate": "2021-10-11"}, func(base string, h *http.Client) error {
+		{"reservation", "PUT", "/internal/v1/reservations/" + reservationID, "", 201, map[string]any{"paymentUid": paymentID, "hotelUid": hotelID, "startDate": "2021-10-08", "endDate": "2021-10-11"}, func(base string, h *http.Client) error {
 			return clients.NewReservationHTTPClient(base, h).Create(context.Background(), app.SaveReservationCommand{ReservationUID: reservationID, Username: "Test Max", PaymentUID: paymentID, HotelUID: hotelID, StartDate: start, EndDate: end})
 		}},
 		{"payment", "PUT", "/internal/v1/payments/" + paymentID, `{"status":"PAID","price":27000}`, 201, map[string]any{"price": float64(27000)}, func(base string, h *http.Client) error {
@@ -123,6 +124,9 @@ func TestWriteClientsUseStableIDsAndDocumentedWireBodies(t *testing.T) {
 					var body map[string]any
 					if e := json.NewDecoder(r.Body).Decode(&body); e != nil {
 						t.Error(e)
+					}
+					if len(body) != len(tc.body) {
+						t.Errorf("request body has %d fields, want %d", len(body), len(tc.body))
 					}
 					for key, want := range tc.body {
 						if body[key] != want {
@@ -208,6 +212,25 @@ func TestClientsDistinguishMissingBookingFromBrokenDependencies(t *testing.T) {
 type roundTripFunc func(*http.Request) (*http.Response, error)
 
 func (f roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) { return f(r) }
+
+func TestClientReturnsAccessDenialsAsAuthorizationErrors(t *testing.T) {
+	for _, tc := range []struct {
+		status int
+		want   error
+	}{
+		{http.StatusUnauthorized, app.ErrUnauthorized},
+		{http.StatusForbidden, app.ErrForbidden},
+	} {
+		client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+			return &http.Response{StatusCode: tc.status, Body: http.NoBody}, nil
+		})}
+		err := clients.NewLoyaltyHTTPClient("http://loyalty", client).RemoveReservation(context.Background(), "owner", reservationID)
+		var unavailable *app.DependencyError
+		if !errors.Is(err, tc.want) || errors.As(err, &unavailable) {
+			t.Fatalf("status=%d error=%v, want authorization error %v", tc.status, err, tc.want)
+		}
+	}
+}
 
 func TestClientsAttachRequestContextAndPreserveCancellation(t *testing.T) {
 	type key struct{}

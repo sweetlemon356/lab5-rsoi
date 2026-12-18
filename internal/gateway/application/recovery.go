@@ -50,5 +50,5 @@ func (s *Service) deferCleanup(ctx context.Context, task CleanupTask) error {
 
 func unavailable(ctx context.Context, err error) bool {
 	var dependency *DependencyError
-	return ctx.Err() == nil && errors.As(err, &dependency)
+	return ctx.Err() == nil && !accessDenied(err) && errors.As(err, &dependency)
 }

@@ -54,19 +54,20 @@ require(container["resources"] == {
 }, "unexpected resource settings")
 
 expected_env = {"HTTP_ADDR": f":{port}"}
-expected_env_from = [{"secretRef": {"name": f"{service}-database"}}]
+oidc_config = {"configMapRef": {"name": "lab5-oidc"}}
+expected_env_from = [oidc_config, {"secretRef": {"name": f"{service}-database"}}]
 binary = "/service"
 if is_gateway:
     expected_env = {"GATEWAY_ADDR": f":{port}"}
     for backend in ("reservation", "payment", "loyalty"):
         expected_env[f"{backend.upper()}_URL"] = f"http://{backend}:{ports[backend]}"
-    expected_env_from = []
+    expected_env_from = [oidc_config, {"secretRef": {"name": "gateway-oidc-worker", "optional": True}}]
     binary = "/gateway"
 
 env = container["env"]
 require(len(env) == len(expected_env) and {e["name"]: e["value"] for e in env} == expected_env,
         "incorrect environment variables")
-require(container.get("envFrom", []) == expected_env_from, "incorrect Secret reference")
+require(container.get("envFrom", []) == expected_env_from, "incorrect ConfigMap or Secret reference")
 require(container["readinessProbe"]["exec"]["command"] == [binary, "-healthcheck"],
         "incorrect readiness command")
 

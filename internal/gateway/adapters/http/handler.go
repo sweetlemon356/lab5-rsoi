@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"github.com/sweetlemon356/lab5-rsoi/internal/gateway/application"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/httpapi"
 )
 
 type endpoint func(http.ResponseWriter, *http.Request) error
@@ -101,7 +102,15 @@ func writeError(w http.ResponseWriter, err error) {
 	response := errorResponse{Message: "internal server error"}
 	var validation *application.ValidationError
 	var dependency *application.DependencyError
+	var transport *httpapi.Error
 	switch {
+	case errors.As(err, &transport):
+		status, response.Message = transport.Status, transport.Message
+	case errors.Is(err, application.ErrUnauthorized):
+		w.Header().Set("WWW-Authenticate", "Bearer")
+		status, response.Message = http.StatusUnauthorized, application.ErrUnauthorized.Error()
+	case errors.Is(err, application.ErrForbidden):
+		status, response.Message = http.StatusForbidden, application.ErrForbidden.Error()
 	case errors.As(err, &validation):
 		status = 400
 		response.Message = "invalid request"

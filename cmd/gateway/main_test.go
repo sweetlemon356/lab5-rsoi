@@ -14,6 +14,7 @@ import (
 
 	"github.com/google/uuid"
 	"github.com/sweetlemon356/lab5-rsoi/internal/gateway/config"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
 )
 
 // These HTTP fixtures exercise the real Gateway wiring, not implementations of
@@ -71,6 +72,7 @@ func fixtureServers(t *testing.T) (config.Config, *upstreamFixtures) {
 		id := r.PathValue("uid")
 		f.mu.Lock()
 		defer f.mu.Unlock()
+		body["username"] = strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ")
 		body["reservationUid"] = id
 		body["hotel"] = hotel
 		body["status"] = "PAID"
@@ -81,7 +83,7 @@ func fixtureServers(t *testing.T) (config.Config, *upstreamFixtures) {
 		f.mu.Lock()
 		defer f.mu.Unlock()
 		row, ok := f.reservations[r.PathValue("uid")]
-		if !ok || row["username"] != r.Header.Get("X-User-Name") {
+		if !ok || row["username"] != strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ") {
 			http.NotFound(w, r)
 			return
 		}
@@ -92,7 +94,7 @@ func fixtureServers(t *testing.T) (config.Config, *upstreamFixtures) {
 		defer f.mu.Unlock()
 		rows := []any{}
 		for _, row := range f.reservations {
-			if row["username"] == r.Header.Get("X-User-Name") {
+			if row["username"] == strings.TrimPrefix(r.Header.Get("Authorization"), "Bearer ") {
 				rows = append(rows, row)
 			}
 		}
@@ -190,7 +192,7 @@ func TestGatewayBookingLifecycleThroughRealHTTPClients(t *testing.T) {
 		t.Helper()
 		r := httptest.NewRequest(method, path, strings.NewReader(body))
 		if user != "" {
-			r.Header.Set("X-User-Name", user)
+			r = r.WithContext(auth.WithBearer(auth.WithSubject(r.Context(), user), user))
 		}
 		w := httptest.NewRecorder()
 		handler.ServeHTTP(w, r)

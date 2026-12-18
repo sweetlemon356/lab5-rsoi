@@ -6,12 +6,12 @@ import (
 	"math"
 	"net/http"
 	"strconv"
-	"strings"
 	"time"
-	"unicode/utf8"
 
 	"github.com/google/uuid"
 	"github.com/sweetlemon356/lab5-rsoi/internal/gateway/application"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/httpapi"
 )
 
 func (h *Handler) listHotels(w http.ResponseWriter, r *http.Request) error {
@@ -145,14 +145,11 @@ func (h *Handler) createReservation(w http.ResponseWriter, r *http.Request) erro
 }
 
 func requestUser(r *http.Request) (string, error) {
-	username := strings.TrimSpace(r.Header.Get("X-User-Name"))
-	if username == "" {
-		return "", invalidField("X-User-Name", "is required")
+	subject := auth.Subject(r.Context())
+	if !auth.ValidSubject(subject) {
+		return "", &httpapi.Error{Status: http.StatusUnauthorized, Message: "invalid or missing access token"}
 	}
-	if !utf8.ValidString(username) || utf8.RuneCountInString(username) > 80 {
-		return "", invalidField("X-User-Name", "must contain valid UTF-8 and at most 80 characters")
-	}
-	return username, nil
+	return subject, nil
 }
 
 func reservationIdentity(r *http.Request) (string, string, error) {

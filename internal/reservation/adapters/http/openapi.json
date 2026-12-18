@@ -111,6 +111,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -136,6 +139,11 @@
               "maximum": 100,
               "default": 10
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
           }
         ]
       }
@@ -207,6 +215,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "requestBody": {
@@ -218,7 +229,12 @@
               }
             }
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/internal/v1/reservations": {
@@ -281,19 +297,14 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
-        "parameters": [
+        "security": [
           {
-            "name": "X-User-Name",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80,
-              "example": "Test Max"
-            }
+            "bearerAuth": []
           }
         ]
       }
@@ -365,6 +376,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -377,17 +391,11 @@
               "format": "uuid",
               "example": "9b4ba1f7-e5ac-465b-ace4-7b54dec20f9a"
             }
-          },
+          }
+        ],
+        "security": [
           {
-            "name": "X-User-Name",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "minLength": 1,
-              "maxLength": 80,
-              "example": "Test Max"
-            }
+            "bearerAuth": []
           }
         ]
       },
@@ -460,6 +468,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -484,7 +495,12 @@
             }
           }
         },
-        "description": "UUID назначает Gateway. Повтор с тем же UUID и теми же данными безопасен; отмененную бронь восстановить нельзя."
+        "description": "UUID назначает Gateway. Повтор с тем же UUID и теми же данными безопасен; отмененную бронь восстановить нельзя.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/internal/v1/reservations/{uid}/cancellation": {
@@ -547,6 +563,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -571,7 +590,12 @@
             }
           }
         },
-        "description": "Повторная отмена безопасна. Если бронь еще не создана, сохраняется отметка, блокирующая ее запоздавшее создание. Платеж и лояльность изменяет Gateway отдельными запросами."
+        "description": "Повторная отмена безопасна. Если бронь еще не создана, сохраняется отметка, блокирующая ее запоздавшее создание. Платеж и лояльность изменяет Gateway отдельными запросами.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     }
   },
@@ -835,19 +859,12 @@
       "CreateReservation": {
         "type": "object",
         "required": [
-          "username",
           "paymentUid",
           "hotelUid",
           "startDate",
           "endDate"
         ],
         "properties": {
-          "username": {
-            "type": "string",
-            "minLength": 1,
-            "maxLength": 80,
-            "example": "Test Max"
-          },
           "paymentUid": {
             "type": "string",
             "format": "uuid",
@@ -884,6 +901,13 @@
             "example": "Test Max"
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   }

@@ -11,5 +11,7 @@ env:
   HTTP_ADDR: ":8060"
 
 envFrom:
+  - configMapRef:
+      name: lab5-oidc
   - secretRef:
       name: payment-database

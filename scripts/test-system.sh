@@ -56,6 +56,16 @@ for service in reservation payment loyalty; do
   go build -o "$work/bin/$service" "./cmd/$service"
 done
 go build -o "$work/bin/gateway" ./cmd/gateway
+go build -o "$work/bin/testidp" ./tests/system/testidp
+"$work/bin/testidp" >"$work/oidc-env" 2>"$work/oidc.log" &
+pids+=("$!")
+for attempt in {1..50}; do
+  if [[ $(tail -n 1 "$work/oidc-env") == OIDC_TEST_READY=1 ]]; then break; fi
+  sleep 0.1
+done
+# This file contains only synthetic configuration and tokens from the loopback test issuer.
+source "$work/oidc-env"
+: "${OIDC_TEST_READY:?Test identity provider did not start}"
 
 # Service credentials must not allow connecting to a neighboring database.
 if PGUSER=payment_service PGDATABASE=reservation psql -c 'SELECT 1' >"$work/isolation.log" 2>&1; then
@@ -93,13 +103,17 @@ for port in 8070 8060 8050 8080; do
 done
 
 make test-integration NEWMAN="$NEWMAN_BIN" BASE_URL=http://127.0.0.1:8080
+"$NEWMAN_BIN" run v2/postman/collection.json -e v2/postman/environment.json \
+  --env-var serviceUrl=http://127.0.0.1:8080 --env-var "identityProviderUrl=${OIDC_ISSUER%/}" \
+  --env-var "audience=$OIDC_AUDIENCE" --env-var clientId=system-postman --env-var clientSecret=system-secret \
+  --env-var username="Test Max" --env-var password=system-password --bail
 
 # Run the actual LR4 failover collection against real services. Only Loyalty is stopped.
 cp tests/postman/environment.json "$work/environment.json"
 run_folder() {
   "$NEWMAN_BIN" run tests/postman/collection.json --folder "$1" \
     --environment "$work/environment.json" --export-environment "$work/next.json" \
-    --env-var baseUrl=http://127.0.0.1:8080 --delay-request 100 --bail
+    --env-var baseUrl=http://127.0.0.1:8080 --env-var "accessToken=$LEGACY_API_TOKEN" --delay-request 100 --bail
   mv "$work/next.json" "$work/environment.json"
 }
 stop_loyalty() {

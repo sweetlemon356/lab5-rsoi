@@ -372,7 +372,7 @@ func (f *bookingFixture) writeError(stage string) error {
 	return f.failure
 }
 
-func (f *bookingFixture) service() *app.Service {
+func (f *bookingFixture) service(options ...app.Option) *app.Service {
 	return app.NewService(f.r, f.p, f.l, func() (string, error) {
 		f.idCalls++
 		if f.fail == "id" {
@@ -382,7 +382,7 @@ func (f *bookingFixture) service() *app.Service {
 			return reservationID, nil
 		}
 		return paymentID, nil
-	}, time.Second)
+	}, time.Second, options...)
 }
 
 func createCommand() app.CreateReservationCommand {

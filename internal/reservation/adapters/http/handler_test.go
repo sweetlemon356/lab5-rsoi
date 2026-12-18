@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
 	h "github.com/sweetlemon356/lab5-rsoi/internal/reservation/adapters/http"
 	a "github.com/sweetlemon356/lab5-rsoi/internal/reservation/application"
 	d "github.com/sweetlemon356/lab5-rsoi/internal/reservation/domain"
@@ -78,7 +79,7 @@ func (s *repository) Cancel(_ context.Context, user, uid string) error {
 func call(s *repository, method, path, body, user string) *httptest.ResponseRecorder {
 	w := httptest.NewRecorder()
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
-	r.Header.Set("X-User-Name", user)
+	r = r.WithContext(auth.WithSubject(r.Context(), user))
 	h.NewHandler(a.NewService(s, s), func(context.Context) error { return nil }, time.Second, slog.New(slog.NewTextHandler(io.Discard, nil))).ServeHTTP(w, r)
 	return w
 }
@@ -88,7 +89,7 @@ func TestReservationIdentityAndCompleteQuoteHotelContracts(t *testing.T) {
 		for _, user := range []string{"", "  "} {
 			s := &repository{}
 			w := call(s, "GET", path, "", user)
-			if w.Code != 400 || s.calls != 0 {
+			if w.Code != 401 || s.calls != 0 {
 				t.Fatalf("missing owner accepted: %d", w.Code)
 			}
 		}
@@ -99,7 +100,7 @@ func TestReservationIdentityAndCompleteQuoteHotelContracts(t *testing.T) {
 		t.Fatal("list owner lost")
 	}
 	s = &repository{}
-	w = call(s, "PUT", "/internal/v1/reservations/"+id+"/cancellation", `{"username":"Test Max"}`, "")
+	w = call(s, "PUT", "/internal/v1/reservations/"+id+"/cancellation", `{"username":"ignored"}`, "Test Max")
 	if w.Code != 204 || s.user != "Test Max" || s.uid != id {
 		t.Fatalf("cancel identity=%+v", s)
 	}
@@ -164,15 +165,15 @@ func TestReservationHTTPMapsCalendarDatesAndPrivateReferences(t *testing.T) {
 }
 
 func TestReservationWritesValidateAndPassIdentity(t *testing.T) {
-	body := `{"username":"Test Max","paymentUid":"` + paymentID + `","hotelUid":"` + hotelID + `","startDate":"2021-10-08","endDate":"2021-10-11"}`
+	body := `{"username":"ignored","paymentUid":"` + paymentID + `","hotelUid":"` + hotelID + `","startDate":"2021-10-08","endDate":"2021-10-11"}`
 	s := &repository{}
-	w := call(s, "PUT", "/internal/v1/reservations/"+id, body, "")
+	w := call(s, "PUT", "/internal/v1/reservations/"+id, body, "Test Max")
 	if w.Code != 201 || s.command.UID != id || s.command.PaymentUID != paymentID || s.command.Username != "Test Max" || s.command.StartDate.Format(time.DateOnly) != "2021-10-08" {
 		t.Fatalf("status=%d,command=%+v", w.Code, s.command)
 	}
 	for _, bad := range []string{`null`, `{}`, strings.Replace(body, paymentID, "bad", 1), strings.Replace(body, "2021-10-08", "2021-02-30", 1), body + ` {}`} {
 		s := &repository{}
-		w := call(s, "PUT", "/internal/v1/reservations/"+id, bad, "")
+		w := call(s, "PUT", "/internal/v1/reservations/"+id, bad, "Test Max")
 		if w.Code != 400 || s.calls != 0 {
 			t.Fatalf("status=%d,body=%s", w.Code, bad)
 		}
@@ -181,7 +182,7 @@ func TestReservationWritesValidateAndPassIdentity(t *testing.T) {
 	if w.Code != 404 {
 		t.Fatalf("foreign status=%d", w.Code)
 	}
-	w = call(&repository{}, "PUT", "/internal/v1/reservations/"+id+"/cancellation", `{"username":"Test Max"}`, "")
+	w = call(&repository{}, "PUT", "/internal/v1/reservations/"+id+"/cancellation", `{"username":"ignored"}`, "Test Max")
 	if w.Code != 204 || w.Body.Len() != 0 {
 		t.Fatalf("cancel=%d", w.Code)
 	}

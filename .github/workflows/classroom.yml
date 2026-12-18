@@ -27,21 +27,66 @@ jobs:
         with:
           fetch-depth: 0
 
-      - uses: docker/setup-buildx-action@v2
+      - name: Configure Postman for Auth0
+        env:
+          LAB5_SERVICE_URL: ${{ vars.LAB5_SERVICE_URL }}
+          AUTH0_DOMAIN: ${{ vars.AUTH0_DOMAIN }}
+          OIDC_AUDIENCE: ${{ vars.OIDC_AUDIENCE }}
+          AUTH0_CLIENT_ID: ${{ vars.AUTH0_CLIENT_ID }}
+          AUTH0_CLIENT_SECRET: ${{ secrets.AUTH0_CLIENT_SECRET }}
+          AUTH0_TEST_USERNAME: ${{ secrets.AUTH0_TEST_USERNAME }}
+          AUTH0_TEST_PASSWORD: ${{ secrets.AUTH0_TEST_PASSWORD }}
+        run: |
+          python3 - <<'PYTHON'
+          import json
+          import os
+          from pathlib import Path
+          from urllib.parse import urlsplit
 
-      # TODO build, publish to docker hub, deploy to k8s
+          names = {
+              "serviceUrl": "LAB5_SERVICE_URL",
+              "identityProviderUrl": "AUTH0_DOMAIN",
+              "audience": "OIDC_AUDIENCE",
+              "clientId": "AUTH0_CLIENT_ID",
+              "clientSecret": "AUTH0_CLIENT_SECRET",
+              "username": "AUTH0_TEST_USERNAME",
+              "password": "AUTH0_TEST_PASSWORD",
+          }
+          values = {key: os.environ[var] for key, var in names.items()}
+          if values["serviceUrl"]:
+              if urlsplit(values["serviceUrl"]).scheme != "https":
+                  raise SystemExit("Set LAB5_SERVICE_URL to an HTTPS endpoint.")
+          else:
+              values["serviceUrl"] = "http://127.0.0.1:8080"
+          missing = [names[key] for key, value in values.items() if not value]
+          if missing:
+              raise SystemExit("Missing GitHub Actions settings: " + ", ".join(missing))
+          values["identityProviderUrl"] = "https://" + values["identityProviderUrl"]
+          path = Path("v2/postman/environment.json")
+          document = json.loads(path.read_text())
+          for item in document["values"]:
+              item["value"] = values[item["key"]]
+          path.write_text(json.dumps(document))
+          PYTHON
 
-      - name: Run API Tests
-        uses: matt-ball/newman-action@master
+      - name: Start the test stack
+        if: vars.LAB5_SERVICE_URL == ''
+        env:
+          OIDC_ISSUER: https://${{ vars.AUTH0_DOMAIN }}/
+          OIDC_AUDIENCE: ${{ vars.OIDC_AUDIENCE }}
+        run: make up
+
+      - uses: actions/setup-node@v4
         with:
-          collection: v2/postman/collection.json
-          environment: v2/postman/environment.json
-          delayRequest: 100
-          reporters: '[ "cli" ]'
+          node-version: '22'
+
+      - name: Install Newman
+        run: |
+          npm install --prefix "$RUNNER_TEMP/lab5-newman" --no-save --no-package-lock newman@6.2.1
+          echo "$RUNNER_TEMP/lab5-newman/node_modules/.bin" >> "$GITHUB_PATH"
 
       - uses: education/autograding@v1
         id: autograder
-        continue-on-error: true
 
       - name: Github auto grader mark
         uses: Romanow/google-sheet-autograder-marker@v1.0

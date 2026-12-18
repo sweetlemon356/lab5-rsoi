@@ -6,6 +6,7 @@ import (
 	"net/http"
 	"time"
 
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
 	"github.com/sweetlemon356/lab5-rsoi/internal/platform/httpapi"
 	"github.com/sweetlemon356/lab5-rsoi/internal/reservation/application"
 	"github.com/sweetlemon356/lab5-rsoi/internal/reservation/domain"
@@ -74,7 +75,7 @@ func (h *Handler) quote(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
-	user, err := httpapi.User(r.Header.Get("X-User-Name"))
+	user, err := authenticatedUser(r)
 	if err != nil {
 		return err
 	}
@@ -90,7 +91,7 @@ func (h *Handler) list(w http.ResponseWriter, r *http.Request) error {
 }
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
-	user, err := httpapi.User(r.Header.Get("X-User-Name"))
+	user, err := authenticatedUser(r)
 	if err != nil {
 		return err
 	}
@@ -111,7 +112,6 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var body struct {
-		Username   string `json:"username"`
 		PaymentUID string `json:"paymentUid"`
 		HotelUID   string `json:"hotelUid"`
 		StartDate  string `json:"startDate"`
@@ -120,7 +120,7 @@ func (h *Handler) create(w http.ResponseWriter, r *http.Request) error {
 	if err := httpapi.Decode(w, r, &body); err != nil {
 		return err
 	}
-	user, err := httpapi.User(body.Username)
+	user, err := authenticatedUser(r)
 	if err != nil {
 		return err
 	}
@@ -158,7 +158,7 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) error {
 	if err := httpapi.Decode(w, r, &body); err != nil {
 		return err
 	}
-	user, err := httpapi.User(body.Username)
+	user, err := httpapi.User(auth.Owner(r.Context(), body.Username))
 	if err != nil {
 		return err
 	}
@@ -167,6 +167,14 @@ func (h *Handler) cancel(w http.ResponseWriter, r *http.Request) error {
 	}
 	w.WriteHeader(204)
 	return nil
+}
+
+func authenticatedUser(r *http.Request) (string, error) {
+	subject := auth.Subject(r.Context())
+	if !auth.ValidSubject(subject) {
+		return "", &httpapi.Error{Status: http.StatusUnauthorized, Message: "invalid or missing access token"}
+	}
+	return subject, nil
 }
 
 func classify(err error) (int, string) {

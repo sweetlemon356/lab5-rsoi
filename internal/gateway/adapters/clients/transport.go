@@ -11,11 +11,12 @@ import (
 	"strings"
 
 	"github.com/sweetlemon356/lab5-rsoi/internal/gateway/application"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
 )
 
 const maxResponseBytes = 1 << 20
 
-func do(ctx context.Context, client *http.Client, service, method, address, username string, body, result any, allowNotFound bool, statuses ...int) error {
+func do(ctx context.Context, client *http.Client, service, method, address string, body, result any, allowNotFound bool, statuses ...int) error {
 	var payload io.Reader
 	if body != nil {
 		encoded, err := json.Marshal(body)
@@ -32,14 +33,20 @@ func do(ctx context.Context, client *http.Client, service, method, address, user
 	if body != nil {
 		request.Header.Set("Content-Type", "application/json")
 	}
-	if username != "" {
-		request.Header.Set("X-User-Name", username)
+	if token := auth.Bearer(ctx); token != "" {
+		request.Header.Set("Authorization", "Bearer "+token)
 	}
 	response, err := client.Do(request)
 	if err != nil {
 		return dependencyError(service, err)
 	}
 	defer response.Body.Close()
+	switch response.StatusCode {
+	case http.StatusUnauthorized:
+		return fmt.Errorf("%s: %w", service, application.ErrUnauthorized)
+	case http.StatusForbidden:
+		return fmt.Errorf("%s: %w", service, application.ErrForbidden)
+	}
 	if allowNotFound && response.StatusCode == http.StatusNotFound {
 		return application.ErrNotFound
 	}

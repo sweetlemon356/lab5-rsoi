@@ -3,7 +3,7 @@
   "info": {
     "title": "Hotels Booking System",
     "version": "1.0",
-    "description": "Hotels Booking System — вариант 2. Для ручной проверки используйте X-User-Name: Test Max. Скидка возвращается числом, как в примерах и приемочных тестах задания."
+    "description": "Hotels Booking System — вариант 2. Для вызова API используйте JWT access token."
   },
   "servers": [
     {
@@ -48,8 +48,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/v1/me": {
@@ -57,18 +65,6 @@
         "summary": "Информация о пользователе",
         "tags": [
           "Gateway API"
-        ],
-        "parameters": [
-          {
-            "name": "X-User-Name",
-            "in": "header",
-            "description": "Имя пользователя",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "default": "Test Max"
-            }
-          }
         ],
         "responses": {
           "200": {
@@ -80,8 +76,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/v1/reservations": {
@@ -89,18 +93,6 @@
         "summary": "Информация по всем бронированиям пользователя",
         "tags": [
           "Gateway API"
-        ],
-        "parameters": [
-          {
-            "name": "X-User-Name",
-            "in": "header",
-            "description": "Имя пользователя",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "default": "Test Max"
-            }
-          }
         ],
         "responses": {
           "200": {
@@ -115,25 +107,21 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "post": {
         "summary": "Забронировать отель",
         "tags": [
           "Gateway API"
-        ],
-        "parameters": [
-          {
-            "name": "X-User-Name",
-            "in": "header",
-            "description": "Имя пользователя",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "default": "Test Max"
-            }
-          }
         ],
         "requestBody": {
           "content": {
@@ -164,8 +152,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/v1/reservations/{reservationUid}": {
@@ -183,16 +179,6 @@
             "schema": {
               "type": "string",
               "format": "uuid"
-            }
-          },
-          {
-            "name": "X-User-Name",
-            "in": "header",
-            "description": "Имя пользователя",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "default": "Test Max"
             }
           }
         ],
@@ -216,8 +202,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "delete": {
         "summary": "Отменить бронирование",
@@ -234,16 +228,6 @@
               "type": "string",
               "format": "uuid"
             }
-          },
-          {
-            "name": "X-User-Name",
-            "in": "header",
-            "description": "Имя пользователя",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "default": "Test Max"
-            }
           }
         ],
         "responses": {
@@ -259,8 +243,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/api/v1/loyalty": {
@@ -268,18 +260,6 @@
         "summary": "Получить информацию о статусе в программе лояльности",
         "tags": [
           "Gateway API"
-        ],
-        "parameters": [
-          {
-            "name": "X-User-Name",
-            "in": "header",
-            "description": "Имя пользователя",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "default": "Test Max"
-            }
-          }
         ],
         "responses": {
           "200": {
@@ -291,8 +271,16 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
-        }
+        },
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/manage/health": {
@@ -698,6 +686,13 @@
             }
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   },

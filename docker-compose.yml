@@ -1,9 +1,17 @@
+x-oidc: &oidc
+  OIDC_ISSUER: "${OIDC_ISSUER:-}"
+  OIDC_AUDIENCE: "${OIDC_AUDIENCE:-}"
+  OIDC_JWKS_URL: "${OIDC_JWKS_URL:-}"
+  OIDC_WORKER_CLIENT_ID: "${OIDC_WORKER_CLIENT_ID:-}"
+
 services:
   gateway:
     build:
       context: .
       dockerfile: Dockerfile.gateway
     environment:
+      <<: *oidc
+      OIDC_WORKER_CLIENT_SECRET: "${OIDC_WORKER_CLIENT_SECRET:-}"
       GATEWAY_ADDR: ":8080"
       RESERVATION_URL: "http://reservation:8070"
       PAYMENT_URL: "http://payment:8060"
@@ -31,6 +39,7 @@ services:
       args:
         SERVICE: reservation
     environment:
+      <<: *oidc
       HTTP_ADDR: ":8070"
       DATABASE_URL: "postgres://reservation_service:test@postgres:5432/reservation?sslmode=disable"
     ports:
@@ -52,6 +61,7 @@ services:
       args:
         SERVICE: payment
     environment:
+      <<: *oidc
       HTTP_ADDR: ":8060"
       DATABASE_URL: "postgres://payment_service:test@postgres:5432/payment?sslmode=disable"
     ports:
@@ -73,6 +83,7 @@ services:
       args:
         SERVICE: loyalty
     environment:
+      <<: *oidc
       HTTP_ADDR: ":8050"
       DATABASE_URL: "postgres://loyalty_service:test@postgres:5432/loyalty?sslmode=disable"
     ports:

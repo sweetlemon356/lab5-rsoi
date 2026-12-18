@@ -83,6 +83,24 @@ func TestQueueFullDoesNotReportSuccessfulCancellation(t *testing.T) {
 	}
 }
 
+func TestAuthorizationRejectionDoesNotBecomeAServiceRetry(t *testing.T) {
+	for _, rejection := range []error{app.ErrUnauthorized, app.ErrForbidden} {
+		t.Run(rejection.Error(), func(t *testing.T) {
+			f := newBookingFixture(t)
+			f.paid, f.saved, f.counted = true, true, true
+			f.l.remove = func(context.Context, string, string) error { return rejection }
+			queue := &queueFake{}
+			s := app.NewService(f.r, f.p, f.l, nil, time.Second, app.WithRetryQueue(queue))
+			if err := s.CancelReservation(context.Background(), username, reservationID); !errors.Is(err, rejection) {
+				t.Fatalf("got %v, want %v", err, rejection)
+			}
+			if len(queue.tasks) != 0 || !f.saved {
+				t.Fatalf("queued=%v reservation still active=%v", queue.tasks, f.saved)
+			}
+		})
+	}
+}
+
 func TestBookingRollbackQueuesFailedCompensations(t *testing.T) {
 	f := newBookingFixture(t)
 	f.fail = "loyalty"
@@ -106,6 +124,20 @@ func TestBookingRollbackQueuesFailedCompensations(t *testing.T) {
 		if task.UID != reservationID && task.UID != paymentID {
 			t.Fatalf("new identity=%+v", task)
 		}
+	}
+}
+
+func TestBookingRollbackDoesNotQueueRejectedCompensation(t *testing.T) {
+	f := newBookingFixture(t)
+	f.fail = "loyalty"
+	f.cleanupFailure = app.ErrForbidden
+	queue := &queueFake{}
+	s := f.service(app.WithRetryQueue(queue))
+	if _, err := s.CreateReservation(context.Background(), createCommand()); !errors.Is(err, app.ErrForbidden) {
+		t.Fatalf("got %v, want compensation rejection", err)
+	}
+	if len(queue.tasks) != 0 {
+		t.Fatalf("queued=%v", queue.tasks)
 	}
 }
 

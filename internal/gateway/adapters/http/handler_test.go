@@ -15,6 +15,7 @@ import (
 
 	web "github.com/sweetlemon356/lab5-rsoi/internal/gateway/adapters/http"
 	app "github.com/sweetlemon356/lab5-rsoi/internal/gateway/application"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
 )
 
 const (
@@ -130,9 +131,7 @@ func (f *httpFixture) router(timeout time.Duration) http.Handler {
 
 func request(handler http.Handler, method, path, body, user string) *httptest.ResponseRecorder {
 	r := httptest.NewRequest(method, path, strings.NewReader(body))
-	if user != "" {
-		r.Header.Set("X-User-Name", user)
-	}
+	r = r.WithContext(auth.WithSubject(r.Context(), user))
 	if body != "" {
 		r.Header.Set("Content-Type", "application/json")
 	}
@@ -147,12 +146,12 @@ func TestUsernameBoundaryMatchesBackendStorage(t *testing.T) {
 		status int
 	}{
 		{strings.Repeat("Я", 80), 200},
-		{strings.Repeat("a", 81), 400},
-		{string([]byte{0xff}), 400},
+		{strings.Repeat("a", 81), 401},
+		{string([]byte{0xff}), 401},
 	} {
 		f := newFixture()
 		w := request(f.router(time.Second), "GET", "/api/v1/loyalty", "", tc.user)
-		if w.Code != tc.status || (tc.status == 400 && f.calls != 0) {
+		if w.Code != tc.status || (tc.status == 401 && f.calls != 0) {
 			t.Fatalf("status=%d calls=%d, want=%d", w.Code, f.calls, tc.status)
 		}
 	}
@@ -266,7 +265,7 @@ func TestSuccessfulResponsesMatchExactPublicJSONContract(t *testing.T) {
 	}
 }
 
-func TestProtectedRoutesRequireNonblankUsername(t *testing.T) {
+func TestUserHandlersRequireVerifiedSubject(t *testing.T) {
 	for _, route := range []struct{ method, path, body string }{
 		{"GET", "/api/v1/me", ""}, {"GET", "/api/v1/loyalty", ""}, {"GET", "/api/v1/reservations", ""},
 		{"GET", "/api/v1/reservations/" + reservationID, ""}, {"DELETE", "/api/v1/reservations/" + reservationID, ""}, {"POST", "/api/v1/reservations", validBody},
@@ -274,7 +273,7 @@ func TestProtectedRoutesRequireNonblankUsername(t *testing.T) {
 		for _, user := range []string{"", "   "} {
 			f := newFixture()
 			w := request(f.router(time.Second), route.method, route.path, route.body, user)
-			if w.Code != 400 || f.calls != 0 {
+			if w.Code != 401 || f.calls != 0 {
 				t.Fatalf("%s %s: status=%d, calls=%d", route.method, route.path, w.Code, f.calls)
 			}
 		}
@@ -333,7 +332,7 @@ func TestPaginationDefaultsAndBounds(t *testing.T) {
 			return app.HotelPage{Page: q.Page, PageSize: q.Size}, nil
 		}
 		w := request(f.router(time.Second), "GET", "/api/v1/hotels"+tc.query, "", "")
-		if w.Code != tc.status || (tc.status == 400 && f.calls != 0) {
+		if w.Code != tc.status || (tc.status == 401 && f.calls != 0) {
 			t.Fatalf("query=%s, status=%d, calls=%d", tc.query, w.Code, f.calls)
 		}
 	}
@@ -346,6 +345,7 @@ func TestErrorsMapToPublicStatusWithoutLeakingDetails(t *testing.T) {
 		status int
 	}{
 		{"validation", &app.ValidationError{Fields: []app.FieldError{{Field: "endDate", Error: "must follow startDate"}}}, 400},
+		{"unauthorized", app.ErrUnauthorized, 401}, {"forbidden", app.ErrForbidden, 403},
 		{"missing", app.ErrNotFound, 404}, {"deadline", context.DeadlineExceeded, 504}, {"canceled", context.Canceled, 408},
 		{"dependency", &app.DependencyError{Service: "payment", Err: errors.New("secret connection string")}, 500},
 		{"loyalty unavailable", &app.DependencyError{Service: "loyalty", Err: errors.New("secret connection string")}, 503},

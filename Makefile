@@ -114,7 +114,8 @@ test-postgres:
 	$(GO) test -count=1 ./internal/reservation/adapters/postgres ./internal/payment/adapters/postgres ./internal/loyalty/adapters/postgres
 
 test-api: ## Обычный сценарий Postman на работающей системе
-	"$(NEWMAN)" run tests/postman/collection.json --folder success -e tests/postman/environment.json --env-var "baseUrl=$(BASE_URL)"
+	@test -n "$$LEGACY_API_TOKEN" || { echo "Задайте LEGACY_API_TOKEN для сценариев ЛР4."; exit 1; }
+	"$(NEWMAN)" run tests/postman/collection.json --folder success -e tests/postman/environment.json --env-var "baseUrl=$(BASE_URL)" --env-var "accessToken=$$LEGACY_API_TOKEN"
 
 test-e2e: ## Дополнительные системные тесты на работающей тестовой системе
 	SYSTEM_TEST_URL="$(BASE_URL)" $(GO) test -count=1 -v ./tests/system

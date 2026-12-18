@@ -29,7 +29,7 @@ func (c *ReservationHTTPClient) ListHotels(ctx context.Context, query applicatio
 		Items         []hotelDTO `json:"items"`
 	}
 	address := fmt.Sprintf("%s/internal/v1/hotels?page=%d&size=%d", c.baseURL, query.Page, query.Size)
-	if err := do(ctx, c.httpClient, "reservation", http.MethodGet, address, "", nil, &response, false, 200); err != nil {
+	if err := do(ctx, c.httpClient, "reservation", http.MethodGet, address, nil, &response, false, 200); err != nil {
 		return application.HotelPage{}, err
 	}
 	if response.Page == nil || response.PageSize == nil || response.TotalElements == nil || *response.Page < 0 || *response.PageSize < 1 || *response.PageSize > 100 || *response.TotalElements < 0 {
@@ -45,9 +45,9 @@ func (c *ReservationHTTPClient) ListHotels(ctx context.Context, query applicatio
 	return application.HotelPage{Page: *response.Page, PageSize: *response.PageSize, TotalElements: *response.TotalElements, Items: items}, nil
 }
 
-func (c *ReservationHTTPClient) ListByUser(ctx context.Context, username string) ([]application.ReservationData, error) {
+func (c *ReservationHTTPClient) ListByUser(ctx context.Context, _ string) ([]application.ReservationData, error) {
 	var response []reservationDTO
-	if err := do(ctx, c.httpClient, "reservation", http.MethodGet, c.baseURL+"/internal/v1/reservations", username, nil, &response, false, 200); err != nil {
+	if err := do(ctx, c.httpClient, "reservation", http.MethodGet, c.baseURL+"/internal/v1/reservations", nil, &response, false, 200); err != nil {
 		return nil, err
 	}
 	rows := make([]application.ReservationData, 0, len(response))
@@ -61,9 +61,9 @@ func (c *ReservationHTTPClient) ListByUser(ctx context.Context, username string)
 	return rows, nil
 }
 
-func (c *ReservationHTTPClient) GetByUser(ctx context.Context, username, reservationUID string) (application.ReservationData, error) {
+func (c *ReservationHTTPClient) GetByUser(ctx context.Context, _ string, reservationUID string) (application.ReservationData, error) {
 	var response reservationDTO
-	if err := do(ctx, c.httpClient, "reservation", http.MethodGet, c.baseURL+"/internal/v1/reservations/"+url.PathEscape(reservationUID), username, nil, &response, true, 200); err != nil {
+	if err := do(ctx, c.httpClient, "reservation", http.MethodGet, c.baseURL+"/internal/v1/reservations/"+url.PathEscape(reservationUID), nil, &response, true, 200); err != nil {
 		return application.ReservationData{}, err
 	}
 	row, err := response.model()
@@ -86,7 +86,7 @@ func (c *ReservationHTTPClient) Quote(ctx context.Context, query application.Quo
 		EndDate   string `json:"endDate"`
 		Price     *int64 `json:"price"`
 	}
-	if err := do(ctx, c.httpClient, "reservation", http.MethodPost, c.baseURL+"/internal/v1/reservations/quote", "", body, &response, true, 200); err != nil {
+	if err := do(ctx, c.httpClient, "reservation", http.MethodPost, c.baseURL+"/internal/v1/reservations/quote", body, &response, true, 200); err != nil {
 		return application.ReservationQuote{}, err
 	}
 	start, startErr := time.Parse(time.DateOnly, response.StartDate)
@@ -99,18 +99,17 @@ func (c *ReservationHTTPClient) Quote(ctx context.Context, query application.Quo
 
 func (c *ReservationHTTPClient) Create(ctx context.Context, command application.SaveReservationCommand) error {
 	body := struct {
-		Username   string `json:"username"`
 		PaymentUID string `json:"paymentUid"`
 		HotelUID   string `json:"hotelUid"`
 		StartDate  string `json:"startDate"`
 		EndDate    string `json:"endDate"`
-	}{command.Username, command.PaymentUID, command.HotelUID, command.StartDate.Format(time.DateOnly), command.EndDate.Format(time.DateOnly)}
-	return do(ctx, c.httpClient, "reservation", http.MethodPut, c.baseURL+"/internal/v1/reservations/"+url.PathEscape(command.ReservationUID), "", body, nil, false, 200, 201)
+	}{command.PaymentUID, command.HotelUID, command.StartDate.Format(time.DateOnly), command.EndDate.Format(time.DateOnly)}
+	return do(ctx, c.httpClient, "reservation", http.MethodPut, c.baseURL+"/internal/v1/reservations/"+url.PathEscape(command.ReservationUID), body, nil, false, 200, 201)
 }
 
 func (c *ReservationHTTPClient) Cancel(ctx context.Context, username, reservationUID string) error {
 	body := struct {
 		Username string `json:"username"`
 	}{username}
-	return do(ctx, c.httpClient, "reservation", http.MethodPut, c.baseURL+"/internal/v1/reservations/"+url.PathEscape(reservationUID)+"/cancellation", "", body, nil, false, 200, 204)
+	return do(ctx, c.httpClient, "reservation", http.MethodPut, c.baseURL+"/internal/v1/reservations/"+url.PathEscape(reservationUID)+"/cancellation", body, nil, false, 200, 204)
 }

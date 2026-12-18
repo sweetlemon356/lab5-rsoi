@@ -108,6 +108,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -123,7 +126,12 @@
             }
           }
         ],
-        "description": "Для нового пользователя создается аккаунт BRONZE со скидкой 5%. От 10 броней — SILVER (7%), от 20 — GOLD (10%)."
+        "description": "Для нового пользователя создается аккаунт BRONZE со скидкой 5%. От 10 броней — SILVER (7%), от 20 — GOLD (10%).",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/internal/v1/loyalty/{username}/reservations/{uid}": {
@@ -186,6 +194,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -211,7 +222,12 @@
             }
           }
         ],
-        "description": "Увеличивает счетчик один раз для данного UUID и пересчитывает уровень. Повтор безопасен; ранее отмененный UUID не учитывается повторно."
+        "description": "Увеличивает счетчик один раз для данного UUID и пересчитывает уровень. Повтор безопасен; ранее отмененный UUID не учитывается повторно.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       },
       "delete": {
         "operationId": "removeReservation",
@@ -272,6 +288,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -297,7 +316,12 @@
             }
           }
         ],
-        "description": "Убирает вклад брони в счетчик и пересчитывает уровень. Повтор безопасен. Запоздавшее добавление той же брони блокируется."
+        "description": "Убирает вклад брони в счетчик и пересчитывает уровень. Повтор безопасен. Запоздавшее добавление той же брони блокируется.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     }
   },
@@ -362,6 +386,13 @@
             "minimum": 0
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   }

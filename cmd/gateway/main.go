@@ -18,6 +18,7 @@ import (
 	httpadapter "github.com/sweetlemon356/lab5-rsoi/internal/gateway/adapters/http"
 	"github.com/sweetlemon356/lab5-rsoi/internal/gateway/application"
 	"github.com/sweetlemon356/lab5-rsoi/internal/gateway/config"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
 )
 
 func main() {
@@ -60,6 +61,15 @@ func buildServiceHandler(cfg config.Config, logger *slog.Logger, httpClient *htt
 }
 
 func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
+	oidc := auth.LoadConfig()
+	validator, err := auth.NewValidator(oidc)
+	if err != nil {
+		return err
+	}
+	worker, err := auth.NewWorker(oidc, os.Getenv("OIDC_WORKER_CLIENT_SECRET"))
+	if err != nil {
+		return err
+	}
 	transport := http.DefaultTransport.(*http.Transport).Clone()
 	client := &http.Client{
 		Timeout:       cfg.ClientTimeout,
@@ -67,17 +77,17 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
 	defer client.CloseIdleConnections()
-	queue := application.NewMemoryRetryQueue(10000)
+	var queue *application.MemoryRetryQueue
+	if worker != nil {
+		queue = application.NewMemoryRetryQueue(10000)
+	}
 	handler, cleanup := buildServiceHandler(cfg, logger, client, queue)
-	workerCtx, stopWorker := context.WithCancel(context.Background())
-	workerDone := make(chan struct{})
-	go func() {
-		defer close(workerDone)
-		queue.Run(workerCtx, 10*time.Second, cfg.CleanupTimeout, cleanup, logger)
-	}()
-	defer func() { stopWorker(); <-workerDone }()
+	if worker != nil {
+		stopWorker := startCleanupWorker(worker, queue, cleanup, cfg.CleanupTimeout, logger)
+		defer stopWorker()
+	}
 	server := &http.Server{
-		Addr: cfg.Address, Handler: handler,
+		Addr: cfg.Address, Handler: validator.Protect(handler, false),
 		ReadHeaderTimeout: 5 * time.Second, ReadTimeout: 10 * time.Second,
 		WriteTimeout: cfg.RequestTimeout + cfg.CleanupTimeout + time.Second, IdleTimeout: 60 * time.Second,
 	}
@@ -99,6 +109,25 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 		}
 		logger.Info("gateway stopped")
 		return nil
+	}
+}
+
+func startCleanupWorker(worker *auth.Worker, queue *application.MemoryRetryQueue, cleanup func(context.Context, application.CleanupTask) error, timeout time.Duration, logger *slog.Logger) func() {
+	ctx, cancel := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	go func() {
+		defer close(done)
+		queue.Run(ctx, 10*time.Second, timeout, func(ctx context.Context, task application.CleanupTask) error {
+			token, err := worker.Token(ctx)
+			if err != nil {
+				return err
+			}
+			return cleanup(auth.WithBearer(ctx, token), task)
+		}, logger)
+	}()
+	return func() {
+		cancel()
+		<-done
 	}
 }
 

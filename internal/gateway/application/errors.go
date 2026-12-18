@@ -5,7 +5,15 @@ import (
 	"fmt"
 )
 
-var ErrNotFound = errors.New("not found")
+var (
+	ErrNotFound     = errors.New("not found")
+	ErrUnauthorized = errors.New("invalid or missing access token")
+	ErrForbidden    = errors.New("insufficient permissions")
+)
+
+func accessDenied(err error) bool {
+	return errors.Is(err, ErrUnauthorized) || errors.Is(err, ErrForbidden)
+}
 
 type FieldError struct{ Field, Error string }
 

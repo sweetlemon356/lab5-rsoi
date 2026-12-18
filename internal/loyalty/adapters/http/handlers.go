@@ -5,11 +5,12 @@ import (
 	"net/http"
 
 	"github.com/sweetlemon356/lab5-rsoi/internal/loyalty/domain"
+	"github.com/sweetlemon356/lab5-rsoi/internal/platform/auth"
 	"github.com/sweetlemon356/lab5-rsoi/internal/platform/httpapi"
 )
 
 func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
-	user, err := httpapi.User(r.PathValue("username"))
+	user, err := requestOwner(r)
 	if err != nil {
 		return err
 	}
@@ -24,8 +25,17 @@ func (h *Handler) get(w http.ResponseWriter, r *http.Request) error {
 	}{account.Status, account.Discount, account.ReservationCount})
 }
 
+func requestOwner(r *http.Request) (string, error) {
+	requested := r.PathValue("username")
+	owner := auth.Owner(r.Context(), requested)
+	if owner != requested {
+		return "", &httpapi.Error{Status: http.StatusNotFound, Message: "loyalty account not found"}
+	}
+	return httpapi.User(owner)
+}
+
 func identity(r *http.Request) (string, string, error) {
-	user, err := httpapi.User(r.PathValue("username"))
+	user, err := requestOwner(r)
 	if err != nil {
 		return "", "", err
 	}

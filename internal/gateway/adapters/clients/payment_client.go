@@ -20,7 +20,7 @@ func NewPaymentHTTPClient(baseURL string, client *http.Client) *PaymentHTTPClien
 
 func (c *PaymentHTTPClient) Get(ctx context.Context, paymentUID string) (application.PaymentInfo, error) {
 	var response paymentDTO
-	if err := do(ctx, c.httpClient, "payment", http.MethodGet, c.baseURL+"/internal/v1/payments/"+url.PathEscape(paymentUID), "", nil, &response, false, 200); err != nil {
+	if err := do(ctx, c.httpClient, "payment", http.MethodGet, c.baseURL+"/internal/v1/payments/"+url.PathEscape(paymentUID), nil, &response, false, 200); err != nil {
 		return application.PaymentInfo{}, err
 	}
 	return paymentModel(response)
@@ -31,14 +31,14 @@ func (c *PaymentHTTPClient) Create(ctx context.Context, command application.Crea
 		Price int64 `json:"price"`
 	}{command.Price}
 	var response paymentDTO
-	if err := do(ctx, c.httpClient, "payment", http.MethodPut, c.baseURL+"/internal/v1/payments/"+url.PathEscape(command.PaymentUID), "", body, &response, false, 200, 201); err != nil {
+	if err := do(ctx, c.httpClient, "payment", http.MethodPut, c.baseURL+"/internal/v1/payments/"+url.PathEscape(command.PaymentUID), body, &response, false, 200, 201); err != nil {
 		return application.PaymentInfo{}, err
 	}
 	return paymentModel(response)
 }
 
 func (c *PaymentHTTPClient) Cancel(ctx context.Context, paymentUID string) error {
-	return do(ctx, c.httpClient, "payment", http.MethodPut, c.baseURL+"/internal/v1/payments/"+url.PathEscape(paymentUID)+"/cancellation", "", nil, nil, false, 200, 204)
+	return do(ctx, c.httpClient, "payment", http.MethodPut, c.baseURL+"/internal/v1/payments/"+url.PathEscape(paymentUID)+"/cancellation", nil, nil, false, 200, 204)
 }
 
 func paymentModel(response paymentDTO) (application.PaymentInfo, error) {

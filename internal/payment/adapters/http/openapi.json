@@ -118,6 +118,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -130,6 +133,11 @@
               "format": "uuid",
               "example": "5c9ced89-f43a-4ac4-a516-e6660e5bddcb"
             }
+          }
+        ],
+        "security": [
+          {
+            "bearerAuth": []
           }
         ]
       },
@@ -199,6 +207,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -223,7 +234,12 @@
             }
           }
         },
-        "description": "Создает платеж со статусом PAID. Повтор с тем же UUID и ценой безопасен; отмененный UUID использовать повторно нельзя."
+        "description": "Создает платеж со статусом PAID. Повтор с тем же UUID и ценой безопасен; отмененный UUID использовать повторно нельзя.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     },
     "/internal/v1/payments/{uid}/cancellation": {
@@ -276,6 +292,9 @@
                 }
               }
             }
+          },
+          "401": {
+            "description": "Access token is missing or invalid"
           }
         },
         "parameters": [
@@ -290,7 +309,12 @@
             }
           }
         ],
-        "description": "Повторная отмена безопасна. Отмена до создания платежа блокирует запоздавшее создание."
+        "description": "Повторная отмена безопасна. Отмена до создания платежа блокирует запоздавшее создание.",
+        "security": [
+          {
+            "bearerAuth": []
+          }
+        ]
       }
     }
   },
@@ -359,6 +383,13 @@
             "minimum": 0
           }
         }
+      }
+    },
+    "securitySchemes": {
+      "bearerAuth": {
+        "type": "http",
+        "scheme": "bearer",
+        "bearerFormat": "JWT"
       }
     }
   }

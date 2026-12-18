@@ -43,7 +43,7 @@ func validateUser(ctx context.Context, username string) error {
 		return err
 	}
 	if strings.TrimSpace(username) == "" {
-		return &ValidationError{Fields: []FieldError{{Field: "X-User-Name", Error: "is required"}}}
+		return &ValidationError{Fields: []FieldError{{Field: "subject", Error: "is required"}}}
 	}
 	return nil
 }

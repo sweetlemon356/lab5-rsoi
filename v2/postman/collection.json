@@ -40,7 +40,7 @@
 							"urlencoded": [
 								{
 									"key": "scope",
-									"value": "openid",
+									"value": "openid profile email",
 									"type": "text"
 								},
 								{
@@ -59,13 +59,18 @@
 									"type": "text"
 								},
 								{
-									"key": "clientId",
+									"key": "client_id",
 									"value": "{{clientId}}",
 									"type": "text"
 								},
 								{
-									"key": "clientSecret",
+									"key": "client_secret",
 									"value": "{{clientSecret}}",
+									"type": "text"
+								},
+								{
+									"key": "audience",
+									"value": "{{audience}}",
 									"type": "text"
 								}
 							]
