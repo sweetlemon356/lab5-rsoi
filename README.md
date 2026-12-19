@@ -108,8 +108,10 @@ Gateway доступен на `http://localhost:8080`.
 
 Чарты рассчитаны на Traefik и отдельные базы сервисов в одном PostgreSQL.
 Чарт PostgreSQL по умолчанию использует класс хранения `yc-network-ssd`.
-Создайте секреты БД с помощью `./scripts/create-db-secrets.py <namespace>`,
-добавьте секрет Docker Registry `dockerhub-pull` и установите чарт `charts/postgres`.
+Создайте секреты БД с помощью `./scripts/create-db-secrets.py <namespace>`
+и установите чарт `charts/postgres`. Образы скачиваются из публичного
+репозитория Docker Hub. Для приватного репозитория укажите секрет реестра
+в `imagePullSecrets` в values каждого сервиса.
 
 Укажите репозиторий образов в `image.repository` в файлах `deploy/values/`.
 После публикации образов с тегами `<сервис>-<суффикс>` запустите

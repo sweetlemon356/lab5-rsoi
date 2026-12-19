@@ -70,6 +70,9 @@ func run(ctx context.Context, cfg Config, tables []string, build BuildHandler, l
 			return fmt.Errorf("missing table %s: apply migrations first", table)
 		}
 	}
+	if err := validator.Warm(startup); err != nil {
+		logger.Warn("could not preload OIDC signing keys", "error", err)
+	}
 	httpServer := &http.Server{
 		Addr:              cfg.Address,
 		Handler:           validator.Protect(build(pool, logger, cfg), true),

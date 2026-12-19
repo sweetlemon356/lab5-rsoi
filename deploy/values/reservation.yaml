@@ -1,5 +1,5 @@
 image:
-  repository: sweetlemon365/rsoi-sweetlemon
+  repository: sweetlemon356/rsoi-sweetlemon
   tag: reservation-v1
 
 containerPort: 8070

@@ -1,5 +1,5 @@
 image:
-  repository: sweetlemon365/rsoi-sweetlemon
+  repository: sweetlemon356/rsoi-sweetlemon
   tag: gateway-v1
 
 ingress:

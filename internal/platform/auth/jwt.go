@@ -43,6 +43,7 @@ type Validator struct {
 	keys        map[string]*rsa.PublicKey
 	refreshedAt time.Time
 	attemptedAt time.Time
+	refreshErr  error
 }
 
 func NewValidator(config Config) (*Validator, error) {
@@ -72,6 +73,19 @@ func oidcClient() *http.Client {
 		Timeout:       4 * time.Second,
 		CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse },
 	}
+}
+
+// Warm primes the key cache before the service starts handling requests.
+func (v *Validator) Warm(ctx context.Context) error {
+	v.mu.Lock()
+	defer v.mu.Unlock()
+
+	for range 3 {
+		if err := v.refresh(ctx); err == nil || ctx.Err() != nil {
+			return err
+		}
+	}
+	return v.refreshErr
 }
 
 func (v *Validator) verify(ctx context.Context, token string) (identity, error) {
@@ -153,18 +167,29 @@ func (v *Validator) key(ctx context.Context, kid string) (*rsa.PublicKey, error)
 		return key, nil
 	}
 	if time.Since(v.attemptedAt) >= 10*time.Second {
-		v.attemptedAt = time.Now()
-		keys, err := v.fetchKeys(ctx)
-		if err != nil {
+		if err := v.refresh(ctx); err != nil {
 			return nil, err
 		}
-		v.keys = keys
-		v.refreshedAt = time.Now()
 	}
 	if key := v.keys[kid]; key != nil && time.Since(v.refreshedAt) < time.Hour {
 		return key, nil
 	}
+	if v.refreshErr != nil {
+		return nil, v.refreshErr
+	}
 	return nil, errInvalidToken
+}
+
+func (v *Validator) refresh(ctx context.Context) error {
+	v.attemptedAt = time.Now()
+	keys, err := v.fetchKeys(ctx)
+	v.refreshErr = err
+	if err != nil {
+		return err
+	}
+	v.keys = keys
+	v.refreshedAt = time.Now()
+	return nil
 }
 
 func (v *Validator) fetchKeys(ctx context.Context) (map[string]*rsa.PublicKey, error) {

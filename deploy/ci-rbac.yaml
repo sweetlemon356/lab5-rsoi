@@ -19,7 +19,7 @@ rules:
     verbs: [get, list, watch]
   - apiGroups: [""]
     resources: [secrets]
-    resourceNames: [reservation-database, payment-database, loyalty-database, dockerhub-pull]
+    resourceNames: [reservation-database, payment-database, loyalty-database]
     verbs: [get]
   - apiGroups: [apps]
     resources: [deployments, deployments/scale]

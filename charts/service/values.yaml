@@ -4,8 +4,7 @@ image:
   repository: ""
   tag: ""
   pullPolicy: Always
-imagePullSecrets:
-  - name: dockerhub-pull
+imagePullSecrets: []
 
 containerPort: 8080
 

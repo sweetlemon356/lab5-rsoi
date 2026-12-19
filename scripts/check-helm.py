@@ -45,8 +45,8 @@ require(service_port["port"] == service_port["targetPort"] == port, "incorrect S
 require(container_port["containerPort"] == port and "hostPort" not in container_port,
         "incorrect container port or unexpected hostPort")
 require(not pod["spec"].get("hostNetwork"), "Pod must not use host networking")
-require(pod["spec"].get("imagePullSecrets") == [{"name": "dockerhub-pull"}],
-        "expected the shared Docker Hub pull Secret")
+require(not pod["spec"].get("imagePullSecrets"),
+        "public Docker Hub images must not depend on a pull Secret")
 require("command" not in container and "args" not in container, "preserve the image entrypoint")
 require(container["resources"] == {
     "requests": {"cpu": "100m", "memory": "64Mi"},

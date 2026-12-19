@@ -3,6 +3,8 @@ package auth
 import (
 	"context"
 	"encoding/json"
+	"errors"
+	"log/slog"
 	"net/http"
 	"strings"
 )
@@ -69,7 +71,14 @@ func (v *Validator) Protect(next http.Handler, internal bool) http.Handler {
 		}
 		actor, err := v.verify(r.Context(), fields[1])
 		if err != nil {
-			unauthorized(w)
+			if errors.Is(err, errInvalidToken) {
+				unauthorized(w)
+			} else {
+				slog.WarnContext(r.Context(), "OIDC signing keys unavailable", "error", err)
+				w.Header().Set("Content-Type", "application/json")
+				w.WriteHeader(http.StatusServiceUnavailable)
+				_ = json.NewEncoder(w).Encode(map[string]string{"message": "access token verification temporarily unavailable"})
+			}
 			return
 		}
 		if actor.worker && (!internalAPI || !cleanupRoute(r.Method, path)) {

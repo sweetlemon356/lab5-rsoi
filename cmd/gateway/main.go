@@ -66,6 +66,11 @@ func run(ctx context.Context, cfg config.Config, logger *slog.Logger) error {
 	if err != nil {
 		return err
 	}
+	startup, cancelStartup := context.WithTimeout(ctx, 10*time.Second)
+	if err := validator.Warm(startup); err != nil {
+		logger.Warn("could not preload OIDC signing keys", "error", err)
+	}
+	cancelStartup()
 	worker, err := auth.NewWorker(oidc, os.Getenv("OIDC_WORKER_CLIENT_SECRET"))
 	if err != nil {
 		return err
